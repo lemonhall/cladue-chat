@@ -23,6 +23,11 @@ var _footstep_samples: Array[AudioStreamWAV] = []
 var _near_watchtower: Node3D = null
 var _is_on_watchtower := false
 var _is_climbing := false
+var _interact_label: Label = null
+var _interact_container: CenterContainer = null
+var _watchtowers: Array = []
+const WATCHTOWER_INTERACT_DIST := 8.0
+var _watchtower_search_attempts := 0
 
 @onready var camera: Camera3D = $Camera3D
 @onready var step_player: AudioStreamPlayer3D = $StepPlayer
@@ -31,7 +36,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_rng.seed = 0
 	_generate_footstep_samples()
-	call_deferred("_connect_watchtower_areas")
+	_create_interact_prompt()
+	call_deferred("_find_watchtowers")
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and _mouse_captured:
@@ -72,6 +78,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	# Footstep sounds
 	_update_footsteps(delta, speed)
+	# Watchtower proximity check
+	_check_watchtower_proximity()
 
 func _update_footsteps(delta: float, speed: float) -> void:
 	var horizontal_vel := Vector2(velocity.x, velocity.z).length()
@@ -121,20 +129,78 @@ func _generate_footstep_samples() -> void:
 		stream.data = data
 		_footstep_samples.append(stream)
 
-func _connect_watchtower_areas() -> void:
-	for tw in get_tree().get_nodes_in_group("watchtowers"):
-		var area := tw.find_child("ClimbArea", false)
-		if area and area is Area3D:
-			area.body_entered.connect(_on_watchtower_entered.bind(tw))
-			area.body_exited.connect(_on_watchtower_exited.bind(tw))
+func _find_watchtowers() -> void:
+	var nodes := get_tree().get_nodes_in_group("watchtowers")
+	_watchtowers = []
+	for n in nodes:
+		if n is Node3D:
+			_watchtowers.append(n)
+	print("[Player] Found ", _watchtowers.size(), " watchtowers")
+	if _watchtowers.is_empty() and _watchtower_search_attempts < 10:
+		_watchtower_search_attempts += 1
+		get_tree().create_timer(0.5).timeout.connect(_find_watchtowers)
 
-func _on_watchtower_entered(body: Node3D, tower: Node3D) -> void:
-	if body == self:
-		_near_watchtower = tower
+func _create_interact_prompt() -> void:
+	var canvas := CanvasLayer.new()
+	canvas.name = "InteractUI"
+	add_child(canvas)
+	# Use a CenterContainer to reliably center the label at the bottom
+	var container := CenterContainer.new()
+	container.anchor_left = 0.0
+	container.anchor_right = 1.0
+	container.anchor_top = 1.0
+	container.anchor_bottom = 1.0
+	container.offset_top = -100
+	container.offset_bottom = -40
+	container.offset_left = 0
+	container.offset_right = 0
+	canvas.add_child(container)
+	# Background panel for readability
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0.6)
+	style.corner_radius_top_left = 6
+	style.corner_radius_top_right = 6
+	style.corner_radius_bottom_left = 6
+	style.corner_radius_bottom_right = 6
+	style.content_margin_left = 20
+	style.content_margin_right = 20
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	container.add_child(panel)
+	_interact_label = Label.new()
+	_interact_label.text = "[F] Climb Watchtower"
+	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_interact_label.add_theme_font_size_override("font_size", 22)
+	_interact_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	panel.add_child(_interact_label)
+	container.visible = false
+	_interact_container = container
 
-func _on_watchtower_exited(body: Node3D, tower: Node3D) -> void:
-	if body == self and _near_watchtower == tower:
-		_near_watchtower = null
+func _check_watchtower_proximity() -> void:
+	if _watchtowers.is_empty():
+		return
+	var my_pos := global_position
+	var closest: Node3D = null
+	var closest_dist := WATCHTOWER_INTERACT_DIST
+	for tw in _watchtowers:
+		if not is_instance_valid(tw):
+			continue
+		var tw_node: Node3D = tw as Node3D
+		var tw_pos: Vector3 = tw_node.global_position
+		var dist := Vector2(my_pos.x - tw_pos.x, my_pos.z - tw_pos.z).length()
+		if dist < closest_dist:
+			closest_dist = dist
+			closest = tw
+	if closest != _near_watchtower:
+		_near_watchtower = closest
+		if _interact_label and _interact_container:
+			if _near_watchtower:
+				_interact_label.text = "[F] Descend" if _is_on_watchtower else "[F] Climb Watchtower"
+				_interact_container.visible = true
+			else:
+				_interact_container.visible = false
 
 func _try_watchtower_interact() -> void:
 	if _near_watchtower == null:
@@ -145,14 +211,23 @@ func _try_watchtower_interact() -> void:
 	var tower_pos := tower.global_position
 	_is_climbing = true
 	velocity = Vector3.ZERO
+	if _interact_container:
+		_interact_container.visible = false
 	var tween := create_tween()
 	if _is_on_watchtower:
 		# Descend
 		var target := Vector3(tower_pos.x, bottom_y, tower_pos.z)
 		tween.tween_property(self, "global_position", target, CLIMB_SPEED)
-		tween.tween_callback(func(): _is_climbing = false; _is_on_watchtower = false)
+		tween.tween_callback(_on_climb_finished.bind(false))
 	else:
 		# Climb
 		var target := Vector3(tower_pos.x, top_y, tower_pos.z)
 		tween.tween_property(self, "global_position", target, CLIMB_SPEED)
-		tween.tween_callback(func(): _is_climbing = false; _is_on_watchtower = true)
+		tween.tween_callback(_on_climb_finished.bind(true))
+
+func _on_climb_finished(now_on_top: bool) -> void:
+	_is_climbing = false
+	_is_on_watchtower = now_on_top
+	if _near_watchtower and _interact_label and _interact_container:
+		_interact_label.text = "[F] Descend" if _is_on_watchtower else "[F] Climb Watchtower"
+		_interact_container.visible = true

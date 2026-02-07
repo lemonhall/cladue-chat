@@ -72,13 +72,13 @@ func build_gazebo(parent: Node3D, zone: Rect2) -> void:
 	gz.position = pos
 	parent.add_child(gz)
 	# Floor
-	var floor := CSGCylinder3D.new()
-	floor.radius = 2.0
-	floor.height = 0.2
-	floor.sides = 8
-	floor.position = Vector3(0, 0.1, 0)
-	floor.material = _make_mat(VillageColors.STONE)
-	gz.add_child(floor)
+	var gz_floor := CSGCylinder3D.new()
+	gz_floor.radius = 2.0
+	gz_floor.height = 0.2
+	gz_floor.sides = 8
+	gz_floor.position = Vector3(0, 0.1, 0)
+	gz_floor.material = _make_mat(VillageColors.STONE)
+	gz.add_child(gz_floor)
 	# Pillars
 	for i in range(6):
 		var angle := i * (TAU / 6.0)

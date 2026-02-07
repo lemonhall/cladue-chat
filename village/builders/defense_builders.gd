@@ -23,70 +23,109 @@ func get_build_configs() -> Array:
 
 func build_watchtower(parent: Node3D, zone: Rect2) -> void:
 	var pos = _try_place(zone, 5.0, 5.0)
-	if pos == null: return
+	if pos == null:
+		print("[Defense] Watchtower placement FAILED in zone ", zone)
+		return
 	var tw := Node3D.new()
 	tw.position = pos
-	tw.add_to_group("watchtowers")
 	parent.add_child(tw)
-	# Store climb metadata
-	tw.set_meta("climb_top_y", 10.5)
+	tw.add_to_group("watchtowers")
+	tw.set_meta("climb_top_y", 16.5)
 	tw.set_meta("climb_bottom_y", 1.0)
-	# Base platform
+	print("[Defense] Watchtower placed at ", pos, " — in group: ", tw.is_in_group("watchtowers"))
+	# Stone base (wider, heavier)
 	var base_box := CSGBox3D.new()
-	base_box.size = Vector3(4.0, 0.5, 4.0)
-	base_box.position = Vector3(0, 0.25, 0)
+	base_box.size = Vector3(5.0, 1.0, 5.0)
+	base_box.position = Vector3(0, 0.5, 0)
 	base_box.material = _make_mat(VillageColors.STONE)
+	base_box.use_collision = true
 	tw.add_child(base_box)
-	# 4 corner posts
-	for x in [-1.5, 1.5]:
-		for z in [-1.5, 1.5]:
+	# 4 corner posts (tall)
+	for x in [-1.8, 1.8]:
+		for z in [-1.8, 1.8]:
 			var post := CSGBox3D.new()
-			post.size = Vector3(0.4, 12.0, 0.4)
-			post.position = Vector3(x, 6.0, z)
+			post.size = Vector3(0.5, 18.0, 0.5)
+			post.position = Vector3(x, 9.0, z)
 			post.material = _make_mat(VillageColors.WOOD)
+			post.use_collision = true
 			tw.add_child(post)
-	# Top platform
+	# Cross braces (X pattern on each side for visual interest)
+	for z_side in [-1.8, 1.8]:
+		var brace := CSGBox3D.new()
+		brace.size = Vector3(3.6, 0.12, 0.12)
+		brace.position = Vector3(0, 4.0, z_side)
+		brace.material = _make_mat(VillageColors.WOOD)
+		tw.add_child(brace)
+	for x_side in [-1.8, 1.8]:
+		var brace := CSGBox3D.new()
+		brace.size = Vector3(0.12, 0.12, 3.6)
+		brace.position = Vector3(x_side, 4.0, 0)
+		brace.material = _make_mat(VillageColors.WOOD)
+		tw.add_child(brace)
+	# Mid platform
+	var mid_platform := CSGBox3D.new()
+	mid_platform.size = Vector3(4.5, 0.2, 4.5)
+	mid_platform.position = Vector3(0, 8.0, 0)
+	mid_platform.material = _make_mat(VillageColors.WOOD)
+	tw.add_child(mid_platform)
+	# Top observation platform (open air — no roof!)
 	var platform := CSGBox3D.new()
-	platform.size = Vector3(4.5, 0.3, 4.5)
-	platform.position = Vector3(0, 10.0, 0)
+	platform.size = Vector3(5.5, 0.3, 5.5)
+	platform.position = Vector3(0, 16.0, 0)
 	platform.material = _make_mat(VillageColors.WOOD)
+	platform.use_collision = true
 	tw.add_child(platform)
-	# Railings
+	# Waist-height railings only (open air view!)
 	for side in [
-		{"s": Vector3(4.5, 1.0, 0.15), "p": Vector3(0, 10.65, 2.2)},
-		{"s": Vector3(4.5, 1.0, 0.15), "p": Vector3(0, 10.65, -2.2)},
-		{"s": Vector3(0.15, 1.0, 4.5), "p": Vector3(2.2, 10.65, 0)},
-		{"s": Vector3(0.15, 1.0, 4.5), "p": Vector3(-2.2, 10.65, 0)},
+		{"s": Vector3(5.5, 1.2, 0.12), "p": Vector3(0, 16.75, 2.7)},
+		{"s": Vector3(5.5, 1.2, 0.12), "p": Vector3(0, 16.75, -2.7)},
+		{"s": Vector3(0.12, 1.2, 5.5), "p": Vector3(2.7, 16.75, 0)},
+		{"s": Vector3(0.12, 1.2, 5.5), "p": Vector3(-2.7, 16.75, 0)},
 	]:
 		var rail := CSGBox3D.new()
 		rail.size = side["s"]
 		rail.position = side["p"]
 		rail.material = _make_mat(VillageColors.WOOD)
+		rail.use_collision = true
 		tw.add_child(rail)
-	# Roof
-	var roof := CSGMesh3D.new()
-	var rm := PrismMesh.new()
-	rm.size = Vector3(5.0, 2.5, 5.0)
-	roof.mesh = rm
-	roof.position = Vector3(0, 12.4, 0)
-	roof.material = _make_mat(VillageColors.ROOF_DARK)
-	tw.add_child(roof)
-	# Mid platform
-	var mid_platform := CSGBox3D.new()
-	mid_platform.size = Vector3(3.8, 0.15, 3.8)
-	mid_platform.position = Vector3(0, 5.0, 0)
-	mid_platform.material = _make_mat(VillageColors.WOOD)
-	tw.add_child(mid_platform)
-	# Interaction Area3D
-	var area := Area3D.new()
-	area.name = "ClimbArea"
-	var col_shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = Vector3(6.0, 3.0, 6.0)
-	col_shape.shape = box_shape
-	col_shape.position = Vector3(0, 1.5, 0)
-	area.add_child(col_shape)
-	tw.add_child(area)
+	# Small pointed roof cap (just a decorative finial, not blocking view)
+	var finial := CSGCylinder3D.new()
+	finial.radius = 0.15
+	finial.height = 1.5
+	finial.sides = 6
+	finial.cone = true
+	finial.position = Vector3(0, 18.5, 0)
+	finial.material = _make_mat(VillageColors.IRON)
+	tw.add_child(finial)
+	# Flag at top
+	var flag_pole := CSGCylinder3D.new()
+	flag_pole.radius = 0.04
+	flag_pole.height = 2.5
+	flag_pole.sides = 4
+	flag_pole.position = Vector3(0, 18.25, 0)
+	flag_pole.material = _make_mat(VillageColors.WOOD)
+	tw.add_child(flag_pole)
+	var flag := CSGBox3D.new()
+	flag.size = Vector3(1.2, 0.7, 0.03)
+	flag.position = Vector3(0.65, 19.1, 0)
+	flag.material = _make_mat(VillageColors.CLOTH_RED)
+	tw.add_child(flag)
+	# Ladder (from ground to top platform, on one side)
+	var ladder_parent := Node3D.new()
+	ladder_parent.position = Vector3(2.1, 0, 0)
+	tw.add_child(ladder_parent)
+	for z in [-0.2, 0.2]:
+		var lrail := CSGBox3D.new()
+		lrail.size = Vector3(0.08, 16.0, 0.08)
+		lrail.position = Vector3(0, 8.0, z)
+		lrail.material = _make_mat(VillageColors.WOOD)
+		ladder_parent.add_child(lrail)
+	for i in range(32):
+		var rung := CSGBox3D.new()
+		rung.size = Vector3(0.08, 0.05, 0.44)
+		rung.position = Vector3(0, 0.5 + i * 0.5, 0)
+		rung.material = _make_mat(VillageColors.WOOD)
+		ladder_parent.add_child(rung)
 
 func build_guardhouse(parent: Node3D, zone: Rect2) -> void:
 	var pos = _try_place(zone, 6.0, 5.0)

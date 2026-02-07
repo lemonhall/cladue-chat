@@ -131,11 +131,11 @@ func build_road_sign(parent: Node3D, zone: Rect2) -> void:
 	post.position = Vector3(0, 1.0, 0)
 	post.material = _make_mat(VillageColors.WOOD)
 	rs.add_child(post)
-	var sign := CSGBox3D.new()
-	sign.size = Vector3(0.8, 0.3, 0.05)
-	sign.position = Vector3(0.3, 1.7, 0)
-	sign.material = _make_mat(VillageColors.WOOD)
-	rs.add_child(sign)
+	var sign_board := CSGBox3D.new()
+	sign_board.size = Vector3(0.8, 0.3, 0.05)
+	sign_board.position = Vector3(0.3, 1.7, 0)
+	sign_board.material = _make_mat(VillageColors.WOOD)
+	rs.add_child(sign_board)
 
 func build_milestone(parent: Node3D, zone: Rect2) -> void:
 	var pos = _try_place(zone, 1.0, 1.0, 1.0)

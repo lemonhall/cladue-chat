@@ -80,13 +80,13 @@ func build_arena_ring(parent: Node3D, zone: Rect2) -> void:
 		ring.material = _make_mat(VillageColors.HAY)
 		arena.add_child(ring)
 	# Sand floor
-	var floor := CSGCylinder3D.new()
-	floor.radius = 4.0
-	floor.height = 0.05
-	floor.sides = 16
-	floor.position = Vector3(0, 0.03, 0)
-	floor.material = _make_mat(VillageColors.SAND)
-	arena.add_child(floor)
+	var arena_floor := CSGCylinder3D.new()
+	arena_floor.radius = 4.0
+	arena_floor.height = 0.05
+	arena_floor.sides = 16
+	arena_floor.position = Vector3(0, 0.03, 0)
+	arena_floor.material = _make_mat(VillageColors.SAND)
+	arena.add_child(arena_floor)
 
 func build_puppet_theater(parent: Node3D, zone: Rect2) -> void:
 	var pos = _try_place(zone, 4.0, 3.0)
@@ -164,15 +164,15 @@ func build_bonfire_pit(parent: Node3D, zone: Rect2) -> void:
 		pit.add_child(stone)
 	# Logs
 	for i in range(3):
-		var log := CSGCylinder3D.new()
-		log.radius = 0.1
-		log.height = 1.0
-		log.sides = 6
-		log.position = Vector3(0, 0.3, 0)
-		log.rotation_degrees.z = 60 + i * 60
-		log.rotation_degrees.y = i * 60
-		log.material = _make_mat(VillageColors.WOOD)
-		pit.add_child(log)
+		var fire_log := CSGCylinder3D.new()
+		fire_log.radius = 0.1
+		fire_log.height = 1.0
+		fire_log.sides = 6
+		fire_log.position = Vector3(0, 0.3, 0)
+		fire_log.rotation_degrees.z = 60 + i * 60
+		fire_log.rotation_degrees.y = i * 60
+		fire_log.material = _make_mat(VillageColors.WOOD)
+		pit.add_child(fire_log)
 
 func build_game_table(parent: Node3D, zone: Rect2) -> void:
 	var pos = _try_place(zone, 2.5, 2.5, 1.0)
